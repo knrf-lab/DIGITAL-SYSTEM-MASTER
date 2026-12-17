@@ -1,8 +1,8 @@
 library IEEE;
 use IEEE.STD_LOGIC_1164.ALL;
-use work.Door_Lock_Pkg.all;
+use IEEE.NUMERIC_STD.ALL;
 
--- Self-checking testbench for the extended Door_Lock_Top (8 digits + all optional features).
+-- Self-checking testbench for Door_Lock_Top (streamlined: Buttons, Lock_FSM, Display, Buzzer).
 -- Run with "run all". The console prints PASS/FAIL for every check and
 -- "ALL TESTS PASSED" at the end. Total simulation time is about 170 us.
 --
@@ -18,6 +18,49 @@ end tb_Door_Lock_Full;
 
 architecture Behavioral of tb_Door_Lock_Full is
 
+-- Expected display patterns, used only by the checks below.
+-- A character code: 0..9 = digits, then letters, dash and blank.
+subtype char_t is std_logic_vector(4 downto 0);
+constant CH_B     : char_t := "01010";
+constant CH_E     : char_t := "01011";
+constant CH_N     : char_t := "01100";
+constant CH_A     : char_t := "01101";
+constant CH_R     : char_t := "01110";
+constant CH_S     : char_t := "01111";
+constant CH_L     : char_t := "10000";
+constant CH_H     : char_t := "10001";
+constant CH_DASH  : char_t := "10010";
+constant CH_BLANK : char_t := "10011";
+
+-- What SEG should read (active low, g f e d c b a) for each character code
+function char_to_seg(c : char_t) return std_logic_vector is
+    variable s : std_logic_vector(6 downto 0);
+begin
+    case to_integer(unsigned(c)) is
+        when 0  => s := "0111111";
+        when 1  => s := "0000110";
+        when 2  => s := "1011011";
+        when 3  => s := "1001111";
+        when 4  => s := "1100110";
+        when 5  => s := "1101101";
+        when 6  => s := "1111101";
+        when 7  => s := "0000111";
+        when 8  => s := "1111111";
+        when 9  => s := "1101111";
+        when 10 => s := "1111100";   -- b
+        when 11 => s := "1111001";   -- E
+        when 12 => s := "1010100";   -- n
+        when 13 => s := "1110111";   -- A
+        when 14 => s := "1010000";   -- r
+        when 15 => s := "1101101";   -- S
+        when 16 => s := "0111000";   -- L
+        when 17 => s := "1110110";   -- H
+        when 18 => s := "1000000";   -- -
+        when others => s := "0000000";
+    end case;
+    return not s;
+end function;
+
 signal CLK100MHZ  : std_logic := '0';
 signal CPU_RESETN : std_logic := '0';
 signal BTNC, BTNU, BTND, BTNL, BTNR : std_logic := '0';
@@ -31,7 +74,7 @@ signal sim_done   : boolean := false;
 
 begin
     UUT: entity work.Door_Lock_Top
-        generic map (N_DIGITS => 8, DEBOUNCE_COUNT => 4, AUTOLOCK_CYCLES => 5000, REFRESH_BITS => 3,
+        generic map (DEBOUNCE_COUNT => 4, AUTOLOCK_CYCLES => 5000, REFRESH_BITS => 3,
                      HALF_OK => 10, HALF_FAIL => 25, LEN_OK => 400, LEN_FAIL => 800)
         port map (CLK100MHZ => CLK100MHZ, CPU_RESETN => CPU_RESETN,
                   BTNC => BTNC, BTNU => BTNU, BTND => BTND, BTNL => BTNL, BTNR => BTNR,
